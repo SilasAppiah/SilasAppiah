@@ -181,3 +181,23 @@ This section supersedes sections 4 to 8 where they conflict.
 **Programme facts [Silas said, 5 October 2026]:** 6 months; each class taught twice (in person Saturdays or online Sundays, participant chooses). Fees: aPHRi GHC 7,800, PHRi GHC 9,200, SPHRi GHC 10,800, payable in six monthly instalments. HRCI exam fee separate, paid when ready: aPHRi $400, PHRi $494, SPHRi $595. Requirements: aPHRi degree in any field, no HR experience; PHRi bachelor's plus 2 years HR; SPHRi degree plus 5 years HR or people management, or master's plus 4 years. Office East Legon. Apply at https://phrglobal.com/apply/. Sales WhatsApp 0244 122 855, answered by Grace 8am to 5pm.
 
 **Innovation 2 implementation:** `innovation-2/Setup-Kit.md` (steps and all copy) and `innovation-2/Enquiry-Tracker.xlsx` (15 ref-coded WhatsApp links, UTM builder, baseline, weekly log, dashboard; rebuild with `innovation-2/build_tracker.py`). Social working hours Mon to Sat, 8am to 5pm. Only open gap: HRCC Consulting services text.
+
+## 13. Weekly activity log from Buffer (added 6 to 14 November 2026)
+
+**Job:** every week, Saturday to Friday, build an Excel log of Silas's activity that he copies into the live Google Sheet "HRCC H2 2026 Marketing Tracker" (Drive file id `1EeFj_wbudtYgZqAdTOYRgcIXiJqLl-plABmoQKdOm4Y`), tab **Digital Marketer**, Activity log (headers row 63, data from row 64, formulas and dropdowns to row 1053).
+
+**Sources:** the Buffer connector (organisation "My Organization", id `6549e2715edb23a86821beff`, timezone Africa/Accra; channels Facebook `698c3af2d6f8d304f900f602`, Instagram `69944289d6f8d304f921c3c4`, LinkedIn `6a37db505ab6d2f10657120c`; Free plan, 10 queued posts per channel). Buffer also imports some posts made natively on LinkedIn ("via: network"). Silas sends everything else (meetings, designs, TikTok, SMS, email) as a list by day.
+
+**How to build:** `weekly-logs/build_weekly_log.py --buffer <list_posts JSON with includeMetrics> --week <week JSON> --out <xlsx>`. The week JSON (see `weekly-logs/2026-10-31_to_2026-11-06.json`) holds a classification per post (matched on a caption snippet) and a `manual` list for his other activities. Output has the same 16 columns and dropdowns, plus a "Buffer check" tab with raw numbers.
+
+**Conventions [Silas said or from his past rows]:**
+- One row per post per platform. Use exact dropdown values only.
+- Metrics: fill Impressions (FB/LI impressions, IG views), Engagements (reactions + comments + shares, + saves on IG), Clicks (Facebook only). Leads and Ad Spend blank unless he gives them.
+- Offline work: Channel Other, Content type Other, Unit Other (or the unit it serves, e.g. ACHR), Organic/Paid and Audience blank.
+- HR Fix = TikTok LIVE (TikTok, Video, Other, HR professionals). Summit posts = Unit Other. Executive Presence videos = Other. Congratulations to certified people = Main Certification. SMS to past candidates = audience Alumni.
+- Do not duplicate an item he lists that Buffer already shows (e.g. a video that was posted that day). Ask instead.
+- He pastes in three blocks so the sheet's formulas survive: A to J, then L to M, then O (K, N, P are formulas).
+- Decisions: leave Saturday posts and the "Kind" formula (Other counts as Post) as they are. Do not edit the live sheet.
+- Friday metrics are only hours old on Friday; offer to re-pull on Saturday.
+
+**Done so far:** week 31 Oct to 6 Nov 2026 (`weekly-logs/Weekly-Log_2026-10-31_to_2026-11-06.xlsx`, 37 rows). Open questions to him: is "Design telescopic flags" for the Summit; was ACHR contacts on Friday; were Wed "HR Fix" and Fri "Summit video" separate from the Buffer posts. Next week due: 7 to 13 November 2026.
