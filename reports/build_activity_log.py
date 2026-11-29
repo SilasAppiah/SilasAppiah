@@ -1,9 +1,107 @@
-import sys, datetime as dt
+import sys, json, datetime as dt
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
 OUT = sys.argv[1]
+MET = json.load(open(sys.argv[2]))
+KEYS = {
+    "Certification - HR Decoder info session": "IT'S TODAY",
+    "Facebook photo set": "12:19",
+    "Certification - HR Decoder: Certified to Lead": "HR Decoder: Certified to Lead",
+    "Happy birthday - Esther": "Happy Birthday to Esther",
+    "HR Summit - This Friday, 5 Days": "5 DAYS TO GO",
+    "Cohort 49 - 3 Weeks": "3 WEEKS TO GO",
+    "HR Summit - Big ideas": "Big ideas deserve",
+    "HR Summit - Attendee Spotlight": "Attendee Spotlight",
+    "Facebook photo (2:01pm)": "14:01",
+    "HR Summit - It's This Friday": "IT'S THIS FRIDAY!",
+    "Facebook photo (12:21pm)": "12:21",
+    "Certification - Do you recognise": "Do you recognise anyone",
+    "HR Summit - Tomorrow": "Months of preparation",
+    "Graduation & Induction Ceremony": "Graduation & Induction Ceremony",
+    "HR Summit live - The atmosphere": "The atmosphere is set",
+    "HR Summit live - Welcome address": "Welcome Address",
+    "HR Summit live - Keynote: Kojo": "Challenge from keynote",
+    "HR Summit live - Regional keynote": "Keynote Address by",
+    "HR Summit live - Panel 1": "1st Panel",
+    "HR Summit live - Panel 2": "2nd Panel",
+    "Congratulations - Dr. Amy": "Amy Dufrane",
+    "HR Summit - Thank you for making": "THANK YOU FOR MAKING IT HAPPEN",
+    "Facebook video (4:50pm)": "16:50",
+    "Cohort 49 - Your next career milestone": "Your next career milestone",
+    "Facebook photo album (13 photos": "06:05",
+    "Graduation - Clack It!": "CLACK IT!",
+    "Facebook photo (6:40am)": "06:40",
+    "Graduation - Congratulations ladies": "Congratulations ladies",
+    "Facebook video (6:57am)": "06:57",
+    "HR Summit - Congratulations GCB": "GCB Bank",
+    "HR Summit - Congratulations Leroy": "Leroy Botchey",
+    "Graduation - Graduating in class": "Graduating in class",
+    "Facebook photo (4:42pm)": "16:42@",
+    "Facebook video (8:59am)": "08:59",
+    "Graduation - A proud day": "A proud day for us",
+    "HR Summit - Thank you to our sponsors": "BELIEVING IN THE VISION",
+    "HR Summit - Congratulations Hollard Ghana": "Congratulations @Hollard Ghana",
+    "HR Summit - Winner: HR Excellence in Insurance": "HR Excellence in Insurance",
+    "Certification - Candidate Spotlight: Sneha": "SNEHA SINGH",
+    "HR Summit - Winner: HR Excellence in Agriculture": "Olam Agri",
+    "Congratulations - Matilda": "Matilda Koramah",
+    "Congratulations - Crysbel": "Crysbel Walters",
+    "HR Summit - Thank you Raphael": "Raphael Otutey Blaboe",
+    "HR Summit - Double winner: Vivo": "VIVO",
+    "HR Summit - Thank-you visit to Kojo": "A little appreciation",
+    "Congratulations - Dorcas": "Dorcas Okantey",
+    "Congratulations - Emmanuella": "Emmanuella Sekyi",
+    "Congratulations - Charlotte": "Charlotte Owusu Ansah",
+    "Congratulations - Hannah": "Hannah Tiwaa Boateng",
+    "ACHR - Welcome Gracey": "Gracey Lartey",
+    "Cohort 49 - It starts next weekend": "IT STARTS NEXT WEEKEND",
+    "Facebook photo album (8 photos": "09:21",
+    "Graduation - Congratulations Grace": "A proud moment for the HRCC family",
+}
+SVC = {"Facebook": "facebook", "Instagram": "instagram", "LinkedIn": "linkedin"}
+used = set()
+
+
+def find(day, desc, ch):
+    key = next((v for k, v in KEYS.items() if desc.startswith(k)), None)
+    if key is None:
+        return None
+    hits = []
+    for m in MET:
+        if m["svc"] != SVC.get(ch) or not m["due"].startswith(f"2026-11-{day:02d}") or m["id"] in used:
+            continue
+        t = m["text"]
+        if key.endswith("@"):
+            ok = m["due"][11:16] == key[:-1] and not t
+        elif len(key) == 5 and key[2] == ":":
+            ok = m["due"][11:16] == key
+        else:
+            ok = key.lower() in " ".join(t.split()).lower()
+        if ok:
+            hits.append(m)
+    if len(hits) > 1:
+        print("MULTIPLE", day, desc, ch, len(hits))
+    if hits:
+        used.add(hits[0]["id"])
+        return hits[0]["m"]
+    return None
+
+
+def metrics(m):
+    """Impressions, engagements, clicks, metric note."""
+    if m is None:
+        return None, None, None, "No analytics in Buffer for this post"
+    imp = m.get("impressions")
+    note = None
+    if imp is None and "views" in m:
+        imp, note = m["views"], "Impressions = Instagram views"
+    elif imp is None and "reach" in m:
+        imp, note = m["reach"], "Impressions not reported, reach used"
+    eng = sum(m.get(k) or 0 for k in ("reactions", "comments", "shares", "saves"))
+    return imp, eng, m.get("clicks"), note
+
 ALL = ("Facebook", "Instagram", "LinkedIn")
 rows = []
 
@@ -14,11 +112,13 @@ def D(day):
 
 def post(day, desc, ctype, unit, aud, chans=ALL, note=None):
     for c in chans:
-        rows.append([D(day), desc, c, ctype, unit, "Organic", aud, note])
+        imp, eng, clk, mnote = metrics(find(day, desc, c))
+        full = "; ".join(x for x in (note, mnote) if x) or None
+        rows.append([D(day), desc, c, ctype, unit, "Organic", aud, full, imp, eng, clk])
 
 
 def task(day, desc, unit="Other", note=None):
-    rows.append([D(day), desc, "Other", "Other", unit, None, None, note])
+    rows.append([D(day), desc, "Other", "Other", unit, None, None, note, None, None, None])
 
 
 DIRECT_FB = "Posted directly on Facebook, no caption in Buffer. Check what this was"
@@ -26,7 +126,8 @@ DIRECT_LI = "Posted directly on LinkedIn, text only"
 
 # ---- Saturday 14 Nov (6 Days to go and the SMS are already in the tracker) ----
 post(14, "Certification - HR Decoder info session: It's today, 4PM (register free)", "Flyer", "Main Certification", "HR professionals")
-post(14, "Facebook photos x4 (12:19pm)", "Picture", "Other", "General public", ("Facebook",), DIRECT_FB)
+for i in range(1, 5):
+    post(14, f"Facebook photo set (12:19pm), {i} of 4", "Picture", "Other", "General public", ("Facebook",), DIRECT_FB)
 post(14, "Certification - HR Decoder: Certified to Lead (video)", "Video", "Main Certification", "HR professionals", ("Facebook",), "Posted directly on Facebook")
 
 # ---- Sunday 15 Nov ----
@@ -97,7 +198,7 @@ task(24, "Thank-you visit to Kojo Addae-Mensah (Databank)", note="Summit")
 
 # ---- Wednesday 25 Nov ----
 post(25, "HR Summit - Winner: HR Excellence in Insurance (Hollard)", "Carousel", "Other", "HR professionals")
-rows.append([D(25), "HR Fix", "TikTok", "Video", "Other", "Organic", "HR professionals", "Check channel and format (TikTok LIVE as before?)"])
+rows.append([D(25), "HR Fix", "TikTok", "Video", "Other", "Organic", "HR professionals", "Check channel and format (TikTok LIVE as before?). Not in Buffer, add TikTok numbers by hand", None, None, None])
 
 # ---- Thursday 26 Nov ----
 post(26, "Certification - Candidate Spotlight: Sneha Singh (SPHRi)", "Carousel", "Main Certification", "HR professionals")
@@ -134,7 +235,8 @@ F = lambda **k: Font(name="Arial", **k)
 ws["A1"] = "DIGITAL MARKETER  -  SILAS  -  ACTIVITY LOG, 14 TO 28 NOVEMBER 2026"
 ws["A1"].font = F(b=True, sz=12, color="FF1B2A4A")
 ws["A2"] = ("Same columns as the tracker's activity log (row 63 onwards). Copy rows 5 down and paste into the next empty row "
-            "of the Digital Marketer tab. Posts come from Buffer; tasks come from your list. Rows marked 'Check' need a quick look.")
+            "of the Digital Marketer tab. Posts and analytics come from Buffer (updated 28 to 29 Nov); tasks come from your list. "
+            "Engagements = reactions + comments + shares (+ saves on Instagram). Clicks are only reported for Facebook. Rows marked 'Check' need a quick look.")
 ws["A2"].font = F(sz=9, color="FF5B6180")
 ws.merge_cells("A2:P2")
 ws["A2"].alignment = Alignment(wrap_text=True, vertical="top")
@@ -154,8 +256,8 @@ ws.row_dimensions[H].height = 26
 
 for n, r in enumerate(rows):
     R = H + 1 + n
-    d, desc, ch, ct, unit, org, aud, note = r
-    vals = {1: d, 2: desc, 3: ch, 4: ct, 5: unit, 6: org, 7: aud, 15: note}
+    d, desc, ch, ct, unit, org, aud, note, imp, eng, clk = r
+    vals = {1: d, 2: desc, 3: ch, 4: ct, 5: unit, 6: org, 7: aud, 8: imp, 9: eng, 10: clk, 15: note}
     for col in range(1, 17):
         c = ws.cell(R, col, vals.get(col))
         c.font = F(sz=8 if col == 16 else 9, color="FFB45309" if (col == 15 and note and "Check" in note) else "FF000000")
@@ -203,5 +305,27 @@ for i, (a, b) in enumerate(data, 3):
 s2.column_dimensions["A"].width = 34
 s2.column_dimensions["B"].width = 10
 
+# metrics for the 14 Nov rows that are already in the tracker
+s3 = wb.create_sheet("Fill in tracker rows")
+s3.sheet_view.showGridLines = False
+s3["A1"] = "Analytics for rows already in the tracker (14 Nov, '6 Days to go'). Type these into those rows."
+s3["A1"].font = F(b=True, sz=10, color="FF1B2A4A")
+for i, h in enumerate(["Date", "Activity", "Channel", "Impressions", "Engagements", "Clicks", "Note"], 1):
+    c = s3.cell(3, i, h); c.font = F(b=True, sz=9, color="FFFFFFFF"); c.fill = PatternFill("solid", fgColor="FF1B2A4A")
+rr = 4
+for ch in ALL:
+    m = next((x for x in MET if x["svc"] == SVC[ch] and x["due"].startswith("2026-11-14T10:11") and x["id"] not in used), None)
+    if m:
+        used.add(m["id"])
+        imp, eng, clk, mn = metrics(m["m"])
+        for i, v in enumerate([D(14), "Post 6 Days to go", ch, imp, eng, clk, mn], 1):
+            c = s3.cell(rr, i, v); c.font = F(sz=9)
+        s3.cell(rr, 1).number_format = "d/m/yyyy"
+        rr += 1
+for k, v in zip("ABCDEFG", [11, 20, 12, 12, 12, 8, 34]):
+    s3.column_dimensions[k].width = v
+unused = [m for m in MET if m["id"] not in used]
+for m in unused:
+    print("UNUSED", m["due"][:16], m["svc"], m["text"][:50].replace("\n", " "))
 wb.save(OUT)
 print(len(rows), "rows;", dict(cc), dict(uc), "tasks", tasks)
